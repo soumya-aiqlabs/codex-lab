@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, Query
+
+from .schemas import Task, TaskCreate, TaskFilters
+from .service import complete_task, create_task, get_task, list_tasks
+
+
+app = FastAPI(
+    title="Codex Task Tracker API",
+    description="A small task manager API used for Codex App lab exercises.",
+    version="0.1.0",
+)
+
+
+@app.get("/health")
+def health_check() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/tasks", response_model=list[Task])
+def read_tasks(filters: Annotated[TaskFilters, Query()]) -> list[Task]:
+    return list_tasks(**filters.model_dump(exclude_none=True))
+
+
+@app.get("/tasks/{task_id}", response_model=Task)
+def read_task(task_id: int) -> Task:
+    task = get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+
+@app.post("/tasks", response_model=Task, status_code=201)
+def add_task(payload: TaskCreate) -> Task:
+    return create_task(payload.model_dump())
+
+
+@app.post("/tasks/{task_id}/complete", response_model=Task)
+def complete_existing_task(task_id: int) -> Task:
+    task = complete_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
